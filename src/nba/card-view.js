@@ -353,12 +353,14 @@
     </section>`;
   }
 
+  // A teammate opens as a new tab in the card (session.js, `data-player`).
   function depthSection(s, c, id, team) {
     if (!team) return '';
     const chart = c.depth;
     const groups = chart ? DEPTH_ORDER.filter((pos) => chart[pos]?.length).map((pos) => `<div class="pc-depth-row">
         <span class="pos ${pos.toLowerCase()}">${pos}</span>
-        <ol>${chart[pos].map((pid) => `<li class="${pid === id ? 'me' : ''}">${esc(playerName(s.players, pid))}</li>`).join('')}</ol>
+        <ol>${chart[pos].map((pid) => (pid === id ? `<li class="me">${esc(playerName(s.players, pid))}</li>`
+          : `<li><button data-player="${esc(pid)}">${esc(playerName(s.players, pid))}</button></li>`)).join('')}</ol>
       </div>`).join('') : '';
     // Loading: a row per position, as many lines as the team has players there.
     const teamAt = (pos) => Object.values(s.players || {}).filter((p) => p.team === team && p.position === pos).length;

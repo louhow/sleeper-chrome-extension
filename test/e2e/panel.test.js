@@ -1817,6 +1817,20 @@ test('player card: clicking a player opens bio, game logs, career, news and dept
   await page.locator(dialog('.pc-main')).evaluate((m) => { m.scrollTop = m.scrollHeight; });
   await page.screenshot({ path: `${OUT}player-card-bottom.png` });
 
+  // The depth chart: the position sits on its first player's line, and a teammate opens as a new tab.
+  await page.locator(dialog('.pc-depth-row:not(.skeleton)')).first().scrollIntoViewIfNeeded();
+  const lines = await page.locator(dialog('.pc-depth-row:not(.skeleton)')).evaluateAll((rows) => rows.map((row) => {
+    const base = (el) => { const r = document.createRange(); r.selectNodeContents(el); return Math.round(r.getBoundingClientRect().bottom); };
+    return Math.abs(base(row.querySelector('.pos')) - base(row.querySelector('li')));
+  }));
+  assert.ok(lines.every((d) => d <= 2), `positions line up with their first player (${lines})`);
+  await page.locator(dialog('.pc-side')).screenshot({ path: `${OUT}player-card-depth.png` });
+  const mate = page.locator(dialog('.pc-depth-row li button')).first();
+  const mateName = await mate.textContent();
+  await mate.click();
+  await page.waitForFunction((n) => document.querySelector('#sleeper-nba-dialog').shadowRoot.querySelector('h2.pc-name')?.textContent === n, mateName);
+  assert.equal(await page.locator(dialog('.pc-tab')).count(), 2, 'the teammate is a second tab');
+
   await page.keyboard.press('Escape');
   await page.locator(dialog('.pc')).waitFor({ state: 'detached' });
 });

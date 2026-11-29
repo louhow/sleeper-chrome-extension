@@ -171,3 +171,9 @@ test('a drafted row names the pick\'s original team when the pick was traded', (
   assert.match(card.render(state({ 11: 5 })), /with pick 1\.11 <span class="pc-chip-via">\(from badonkeyds\)/);
   assert.doesNotMatch(card.render(state({ 11: 10 })), /\(from /);
 });
+
+test('the depth chart: a teammate opens as a tab, the card\'s own player is plain text', () => {
+  const players = { p1: { name: 'Test Player', position: 'PG', team: 'LAL' }, p2: { name: 'Other Guard', position: 'PG', team: 'LAL' } };
+  const html = card.render({ modal: { kind: 'player', playerId: 'p1' }, league: { season: '2026' }, players, cards: { p1: { depth: { PG: ['p2', 'p1'] } } } });
+  assert.match(html, /<ol><li><button data-player="p2">Other Guard<\/button><\/li>\s*<li class="me">Test Player<\/li><\/ol>/);
+});

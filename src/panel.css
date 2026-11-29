@@ -2950,10 +2950,11 @@ button.pc-chip:hover, button.pc-chip:focus-visible { background: rgba(255, 255, 
 .pc-depth-row {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr);
+  /* The position sits on its first player's line, whatever their font sizes. */
+  align-items: baseline;
   margin-bottom: 8px;
 }
 .pc-depth-row .pos {
-  padding-top: 2px;
   font-size: 11px;
 }
 .pc-depth-row ol {
@@ -2965,6 +2966,22 @@ button.pc-chip:hover, button.pc-chip:focus-visible { background: rgba(255, 255, 
   padding: 2px 0;
   color: rgba(255, 255, 255, 0.7);
   font-size: 13px;
+  line-height: 1.3;
+}
+.pc-depth-row li button {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pc-depth-row li button:hover, .pc-depth-row li button:focus-visible {
+  color: #fff;
+  text-decoration: underline;
 }
 .pc-depth-row li.me {
   color: #fff;
