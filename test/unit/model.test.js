@@ -15,6 +15,14 @@ test('week runs Monday to Sunday around its first game', () => {
   assert.deepEqual(plain(model.weekDays([])), []);
 });
 
+test('a week is over the day after its Sunday', () => {
+  const days = model.weekDays([score('a', '2026-10-21', 'LAL', 'GSW')]);
+  assert.equal(model.weekOver(days, '2026-10-25'), false, 'its Sunday');
+  assert.equal(model.weekOver(days, '2026-10-26'), true, 'the Monday after');
+  assert.equal(model.weekOver([], '2026-10-26'), false, 'no games known');
+  assert.equal(model.weekOver(undefined, '2026-10-26'), false, 'not loaded');
+});
+
 test('player days pair each game with home/away, projection and actual points', () => {
   const games = [score('g1', '2026-10-21', 'LAL', 'GSW'), score('g2', '2026-10-25', 'UTA', 'LAL', { status: 'complete' })];
   const settings = { pts: 1 };

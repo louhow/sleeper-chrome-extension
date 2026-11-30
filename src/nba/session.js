@@ -25,6 +25,8 @@
   // While a game of the current week is on, its stats, projections and games
   // are read again this often (tab visible, on a panel tab), as on NFL.
   const LIVE_READ_MS = 90e3;
+  // Once the week on now is over, how often Sleeper is asked whether it has moved on.
+  const WEEK_CHECK_MS = 10 * 60e3;
 
   const panel = shared.shadowHost('sleeper-nba-panel', schedule);
   const { host, root } = panel;
@@ -320,9 +322,13 @@
       weeks: {},
     });
     updatePicks();
-    state.currentWeek = nbaWeek.currentWeek(league, nbaState, state.maxWeek);
+    const current = nbaWeek.currentWeek(league, nbaState, state.maxWeek);
+    // The week shown stays on the week on now when it was on it.
+    if (state.week == null || state.week === state.currentWeek) state.week = current;
+    state.currentWeek = current;
     state.seasonType = nbaState.season_type;
-    if (state.week == null) state.week = state.currentWeek;
+    lastWeekCheck = Date.now();
+    weekMoves = model.pastSeasonWeek(league, nbaState) == null && current < state.maxWeek;
     // Lineups recorded for earlier weeks are no longer needed.
     const oldWeeks = Array.from({ length: Math.max(0, state.currentWeek - state.minWeek) }, (_, i) => `lineups:${leagueId}:${state.minWeek + i}`);
     if (oldWeeks.length) chrome.storage.local.remove(oldWeeks);
@@ -462,12 +468,36 @@ roster_standings(league_id: ${JSON.stringify(leagueId)}, round: ${Number(week)})
   }
   function onVisible() {
     if (document.visibilityState !== 'visible') return;
+    checkWeek();
     // A game on (or over) since the last read while the tab was hidden.
     const games = state.weeks[state.currentWeek]?.games || [];
     if (Date.now() - lastLiveRead > LIVE_READ_MS && games.some((g) => model.gameState(g, Date.now()) === 'live')) liveRead();
     if (missedTip == null) return;
     if (Date.now() < missedTip + model.FROZEN_MS) readLegs().catch(() => {});
     missedTip = null;
+  }
+
+  // A page left open holds the week it loaded as the week on now. Once that
+  // week's last day is behind us, Sleeper is asked again (as the page is looked
+  // at or a week is picked, WEEK_CHECK_MS apart), and a new week loads the
+  // league afresh. Never while a move, a save or a dialog is under way.
+  let lastWeekCheck = 0;
+  let weekMoves = false;
+  async function checkWeek() {
+    if (!state.ready || !weekMoves || destroyed || disabled || document.visibilityState !== 'visible') return;
+    if (state.saving || state.modal || state.swap || state.lockConfirm) return;
+    const now = Date.now();
+    const today = new Date(now).toLocaleDateString('en-CA');
+    if (now - lastWeekCheck < WEEK_CHECK_MS || !model.weekOver(state.weeks[state.currentWeek]?.days, today)) return;
+    lastWeekCheck = now;
+    try {
+      const nbaState = await api.get('/v1/state/nba');
+      if (nbaWeek.currentWeek(state.league, nbaState, state.maxWeek) === state.currentWeek) return;
+    } catch (err) {
+      return shared.report('warn', '[sleeper-nba-panel] week check failed', err);
+    }
+    if (destroyed || state.saving || state.modal) return;
+    await loadLeague().catch(fail);
   }
 
   // The current week's points as games go: read again while one is on
@@ -698,6 +728,7 @@ ${name}(league_id: ${JSON.stringify(leagueId)}, roster_id: ${Number(rosterId)}, 
     state.lockConfirm = null;
     state.notice = null;
     const loaded = Boolean(state.weeks[week]);
+    checkWeek();
     loadWeek(week).then(() => (loaded && week > state.currentWeek ? readLegs(week) : null)).catch(fail);
   }
 
@@ -881,7 +912,10 @@ ${name}(league_id: ${JSON.stringify(leagueId)}, roster_id: ${Number(rosterId)}, 
   }
 
   // Lock windows and game states move with the clock.
-  const clock = setInterval(schedule, CLOCK_MS);
+  const clock = setInterval(() => {
+    schedule();
+    checkWeek();
+  }, CLOCK_MS);
   const stops = [
     shared.listen(document, 'visibilitychange', onVisible),
     shared.listen(document, 'keydown', onKey),

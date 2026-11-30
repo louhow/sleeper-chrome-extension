@@ -553,6 +553,7 @@ const sleeper = {
   me: null, // user id of the roster under test
   legs: {}, // round -> matchup legs
   mutations: [],
+  nbaWeek: 1, // the week Sleeper says the NBA is on
   nflReserve: {}, // league -> roster id -> IR, for the NFL leagues
   nflDropped: {}, // league -> player ids dropped since, off every roster
   nflLegs: false, // answer the NFL league's matchup legs (your own, with nflSubs)
@@ -806,7 +807,7 @@ before(async () => {
   await context.route('https://api.sleeper.app/v1/state/nba', async (route) => {
     // The tests' data is week 1's, whatever week Sleeper is really on.
     const res = await route.fetch();
-    return route.fulfill({ response: res, json: { ...(await res.json()), season_type: 'regular', week: 1, display_week: 1 } });
+    return route.fulfill({ response: res, json: { ...(await res.json()), season_type: 'regular', week: sleeper.nbaWeek, display_week: sleeper.nbaWeek } });
   });
   await context.route(/api\.sleeper\.app\/projections\/nba\/\d+\/\d+/, async (route) => {
     if (!sleeper.projections) return route.continue();
@@ -4528,4 +4529,37 @@ test('claims: Sleeper\'s My Waivers dialog shows its claims two lines each, the 
   assert.equal(fixed.scrollsSideways, false);
   await page.screenshot({ path: `${OUT}claims.png`, clip: { x: 360, y: 80, width: 720, height: 740 } });
   assert.deepEqual(pageErrors, []);
+});
+
+test('a page left open into the next week: the week on now moves on, and the week shown is no longer upcoming', async () => {
+  // Its own tab: the minutes that pass below are the browser's virtual time, which never goes back to real time.
+  const first = page;
+  page = await context.newPage();
+  try {
+    documentBody = LOGGED_OUT;
+    await page.goto(TEAM_URL);
+    await page.locator(panel('.card .days')).first().waitFor({ timeout: 30000 });
+    await page.locator(panel('[data-action="next"]')).click();
+    await page.locator(panel('.week-label .ahead')).waitFor();
+    assert.equal(await shadowText('.week-label b'), 'Week 2');
+    // Sleeper moves on to week 2. The page asks again only once ten minutes have passed since it last did.
+    sleeper.nbaWeek = 2;
+    const asked = [];
+    page.on('request', (r) => { if (r.url().endsWith('/v1/state/nba')) asked.push(r.url()); });
+    const cdp = await context.newCDPSession(page);
+    for (let minute = 0; minute < 15 && (await page.locator(panel('.week-label .ahead')).count()); minute++) {
+      const spent = new Promise((resolve) => cdp.once('Emulation.virtualTimeBudgetExpired', resolve));
+      await cdp.send('Emulation.setVirtualTimePolicy', { policy: 'pauseIfNetworkFetchesPending', budget: 60e3 });
+      await spent;
+    }
+    assert.equal(await page.locator(panel('.week-label .ahead')).count(), 0, 'week 2 is the week on now');
+    assert.equal(await shadowText('.week-label b'), 'Week 2', 'still the week that was shown');
+    assert.equal(asked.length, 2, 'Sleeper was asked once, and the league loaded afresh');
+    await page.locator(panel('.card .days')).first().waitFor();
+    await page.screenshot({ path: `${OUT}week-moved-on.png` });
+  } finally {
+    sleeper.nbaWeek = 1;
+    await page.close();
+    page = first;
+  }
 });

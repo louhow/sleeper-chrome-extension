@@ -13,6 +13,10 @@
     return Array.from({ length: 7 }, (_, i) => isoDay(monday + i * DAY_MS));
   }
 
+  // Whether a week (its `days`, weekDays) is behind `today` ('YYYY-MM-DD'):
+  // the week on now may have moved on.
+  const weekOver = (days, today) => Boolean(days?.length) && today > days.at(-1);
+
   // A side's team in a GraphQL `scores` row's metadata ('home_team' or
   // 'away_team'): NFL names it plainly, NBA nests it.
   const sideTeam = (metadata, side) => (typeof metadata?.[side] === 'string' ? metadata[side] : metadata?.[side]?.team);
@@ -1514,7 +1518,7 @@
     taxiEligible, taxiOpen, reserveEligible, illegalReserve,
     lockedGameId, lockState, lockCheck, scoresAtStake, startedAt, seeLineup, nextTipRead, FROZEN_MS, scoreTier, scoreTiers, tierSamples, onCourt, playedGame, TIER_MIN_GAMES,
     weekPicks, weekStrip, nflGames, nflWeekPoints, recentWeeks,
-    openValue, formBars, solveLineup, bestLineup, samePlan, applySlot, bestNflLineup, cheapestAssignment, winProbability, scoreSpread, standingsRanks, standingsRows, sortStandings, playoffSpots, clinches, pastSeasonWeek, medianOn, median, leagueMedian, medianStanding, nextLiveRead,
+    openValue, formBars, solveLineup, bestLineup, samePlan, applySlot, bestNflLineup, cheapestAssignment, winProbability, scoreSpread, standingsRanks, standingsRows, sortStandings, playoffSpots, clinches, pastSeasonWeek, weekOver, medianOn, median, leagueMedian, medianStanding, nextLiveRead,
     FAAB, rosterRoom, faabLeft, claimError, sortClaims,
     startablePositions, isChopped, CHOP_DANGER, safeChances, chopBlock, chopTeamStats, chopLeagueAvg, graveyard,
   };
