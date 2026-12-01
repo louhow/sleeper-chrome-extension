@@ -126,11 +126,21 @@
   function weekNav(s, week) {
     const range = week?.days.length ? dateRange(week.days[0], week.days.at(-1)) : '';
     const ahead = weekAhead(s) ? '<i class="ahead" title="A week ahead: a lineup set here waits for it">Upcoming</i>' : '';
+    const tags = `${ahead}${playoffTag(s)}`;
     return `<div class="week-nav">
       <button class="icon" data-action="prev" aria-label="Previous week" ${s.week <= s.minWeek ? 'disabled' : ''}>‹</button>
-      <div class="week-label"><b>Week ${s.week ?? ''}</b><span>${range}${ahead}</span></div>
+      <div class="week-label"><b>Week ${s.week ?? ''}</b><span>${range}${tags}</span></div>
       <button class="icon" data-action="next" aria-label="Next week" ${s.week >= s.maxWeek ? 'disabled' : ''}>›</button>
     </div>`;
+  }
+
+  // Marks a playoff week in the week picker, naming its round on hover. A week
+  // ahead is only a playoff week for the teams that get there, and says so.
+  function playoffTag(s) {
+    const p = globalThis.SNP.model.playoffWeek(s.league, s.week);
+    if (!p) return '';
+    const tip = `Playoffs${p.name ? `: ${p.name.toLowerCase()}` : ''}${weekAhead(s) ? ', for the teams that make it' : ''}`;
+    return `<i class="playoffs" title="${esc(tip)}">Playoffs</i>`;
   }
 
   function dateRange(from, to) {
@@ -831,7 +841,7 @@
   return {
     standingsTable, playoffCut, reserveRule, irBlockNames, irBlockTip, irBanner, whatIfOn, scoringOf, adminScoring, whatIfChanges, whatIfBanner,
     esc, f2, CDN, headshot, teamLogo, teamName, ownerName, avatar, record, shortName, injuryTag, positions, teamTag,
-    gameTime, weekday, gameLabel, nextGame, lockIcon, dialog, dialogErrors, slotBadge, weekNav, notice, loading, errorMsg,
+    gameTime, weekday, gameLabel, nextGame, lockIcon, dialog, dialogErrors, slotBadge, weekNav, playoffTag, notice, loading, errorMsg,
     lineup, rosterParts, opponentOf, taxiRule, weekAhead, forWeek, owns, myRoster, ownerOf, real, playerOf, playerName, padTo, pct, ordinal, researchLine,
     dash, num, height, ago, newsSource, heat, scaler, tierClass,
     avatarImg, teamCard, teamSideOf, teamSide, matchupPair, medal, medianBanner, rowHead, swapHint, swapClass, emptyCard,

@@ -2,7 +2,7 @@
 (globalThis.SEP ||= {}).ui = (() => {
   const { playerGames, weekTotals, started, finished, slotAccepts, savedFormation, slotLabels, formationOf, lineupOnLeg } = globalThis.SEP.model;
   // The same helpers as NBA and NFL; the rest differ by sport.
-  const { esc, f2, CDN, teamName, ownerName, avatar, record, owns, myRoster, ownerOf, real, weekday, shortName, gameTime, dialogErrors, notice, loading, errorMsg, playoffCut } = globalThis.SNP.ui;
+  const { esc, f2, CDN, teamName, ownerName, avatar, record, owns, myRoster, ownerOf, real, weekday, shortName, gameTime, dialogErrors, notice, loading, errorMsg, playoffCut, playoffTag } = globalThis.SNP.ui;
   const f1 = (n) => (n == null || Number.isNaN(n) ? '–' : Number(n).toFixed(1));
   const INJURY_SEVERE = /^(out|ir|sus)/i;
   // Sleeper's apps list players by position in this order.
@@ -86,7 +86,7 @@
   function weekNav(s) {
     return `<div class="week-nav">
       <button class="icon" data-action="prev" aria-label="Previous week" ${s.week <= s.minWeek ? 'disabled' : ''}>‹</button>
-      <div class="week-label"><b>Week ${s.week ?? ''}</b>${s.week === s.currentWeek ? '<span>current</span>' : ''}</div>
+      <div class="week-label"><b>Week ${s.week ?? ''}</b>${s.week === s.currentWeek ? '<span>current</span>' : ''}${playoffTag(s) && `<span>${playoffTag(s)}</span>`}</div>
       <button class="icon" data-action="next" aria-label="Next week" ${s.week >= s.maxWeek ? 'disabled' : ''}>›</button>
     </div>`;
   }

@@ -150,8 +150,9 @@ pre.error {
   font-size: 14px;
   font-weight: 900;
 }
-/* A week ahead of the one on now */
-.week-label .ahead {
+/* A week ahead of the one on now, and a playoff week */
+.week-label .ahead,
+.week-label .playoffs {
   display: inline-block;
   margin-left: 5px;
   padding: 0 5px;
@@ -165,6 +166,9 @@ pre.error {
   letter-spacing: 0.4px;
   text-transform: uppercase;
   vertical-align: 1px;
+}
+.week-label .playoffs {
+  background: var(--warn);
 }
 
 /* Lineup swaps: slot buttons, the card being moved, where it can go, and the rest dimmed */

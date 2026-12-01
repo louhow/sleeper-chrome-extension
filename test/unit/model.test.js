@@ -1238,3 +1238,19 @@ test('best lineup: a slot\'s open value is worked out for the slot the plan ends
   assert.deepEqual(open('kel'), [25.41, null, 'k1'], 'luka can\'t play F, and walt\'s 25.18 is less than kel\'s own game');
   assert.deepEqual(open('walt'), [25.18, null, 'w2'], 'off the lineup, a player\'s own best game');
 });
+
+test('playoffWeek: the round a week belongs to, from the league\'s playoff rules', () => {
+  const lg = (settings) => ({ settings: { playoff_week_start: 15, playoff_teams: 6, playoff_round_type: 0, ...settings } });
+  const names = (league, weeks) => weeks.map((w) => model.playoffWeek(league, w)?.name ?? null);
+  assert.deepEqual(names(lg(), [14, 15, 16, 17, 18]), [null, 'Quarterfinals', 'Semifinals', 'Final', null]);
+  assert.deepEqual({ ...model.playoffWeek(lg(), 16) }, { round: 2, rounds: 3, name: 'Semifinals' });
+  assert.deepEqual(names(lg({ playoff_teams: 4 }), [15, 16, 17]), ['Semifinals', 'Final', null]);
+  assert.deepEqual(names(lg({ playoff_teams: 12 }), [15, 16, 17, 18]), ['Round 1', 'Quarterfinals', 'Semifinals', 'Final'], 'byes fill the bracket: four rounds');
+  assert.deepEqual(names(lg({ playoff_round_type: 1 }), [15, 16, 17, 18, 19]), ['Quarterfinals', 'Semifinals', 'Final', 'Final', null], 'two-week final');
+  assert.deepEqual(names(lg({ playoff_round_type: 2, playoff_teams: 4 }), [15, 16, 17, 18, 19]), ['Semifinals', 'Semifinals', 'Final', 'Final', null], 'two weeks a round');
+  assert.deepEqual({ ...model.playoffWeek(lg({ playoff_teams: 0 }), 20) }, { round: null, rounds: null, name: '' }, 'rounds unknown: still a playoff week');
+  assert.equal(model.playoffWeek(lg({ playoff_week_start: 0 }), 20), null, 'no playoffs');
+  assert.equal(model.playoffWeek(lg({ type: 3 }), 15), null, 'a chopped league has none');
+  assert.equal(model.playoffWeek(null, 15), null);
+  assert.equal(model.playoffWeek(lg(), null), null);
+});

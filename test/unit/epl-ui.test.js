@@ -126,6 +126,8 @@ test('notices, dialog errors and the week nav', () => {
   assert.match(nav, /<b>Week 9<\/b><span>current<\/span>/);
   assert.match(nav, /aria-label="Next week" disabled/);
   assert.doesNotMatch(nav, /aria-label="Previous week" disabled/);
+  assert.doesNotMatch(nav, /Playoffs/, 'Sleeper\'s Premier League leagues have no playoffs');
+  assert.match(ui.weekNav({ week: 37, minWeek: 1, maxWeek: 38, currentWeek: 30, league: { settings: { playoff_week_start: 37, playoff_teams: 4 } } }), /<b>Week 37<\/b><span><i class="playoffs" title="Playoffs: semifinals, for the teams that make it">Playoffs<\/i><\/span>/);
   assert.match(ui.dialog('T', '', '<p>b</p>', { cls: 'wide' }), /<div class="dialog wide" role="dialog"/);
   assert.equal(ui.reserveRule({ reserve_allow_out: 1, reserve_allow_sus: 1 }), 'IR, Out and Sus players can move to IR.');
   assert.equal(ui.reserveRule({}), 'IR players can move to IR.');

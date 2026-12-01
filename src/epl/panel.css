@@ -127,6 +127,8 @@ button.optimize { background: color-mix(in srgb, var(--accent) 14%, transparent)
 button.optimize:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 24%, transparent); }
 .week-label { display: flex; flex-direction: column; align-items: center; min-width: 70px; color: var(--accent); line-height: 1.15; }
 .week-label span { font-size: 10px; font-weight: 700; text-transform: uppercase; }
+/* The playoff pill sits alone on its line here: nothing beside it to stand off from. */
+.week-label .playoffs { margin-left: 0; }
 
 /* Roster rows */
 .rhead { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 6px; }

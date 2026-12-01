@@ -143,4 +143,8 @@ test('lineup: a week ahead is yours to set, with Sleeper\'s leg or before it hol
   assert.match(ui.weekNav({ week: 2, currentWeek: 1, minWeek: 1, maxWeek: 9 }, null), /<b>Week 2<\/b><span><i class="ahead" title="[^"]+">Upcoming<\/i><\/span>/);
   assert.doesNotMatch(ui.weekNav({ week: 1, currentWeek: 1, minWeek: 1, maxWeek: 9 }, null), /Upcoming/);
   assert.doesNotMatch(ui.weekNav({ week: 2, minWeek: 1, maxWeek: 9 }, null), /Upcoming/, 'the week on now unknown: nothing to say');
+  const playoffs = (week) => ui.weekNav({ week, currentWeek: 14, minWeek: 1, maxWeek: 17, league: { settings: { playoff_week_start: 15, playoff_teams: 6 } } }, null);
+  assert.match(playoffs(16), /Upcoming<\/i><i class="playoffs" title="Playoffs: semifinals, for the teams that make it">Playoffs<\/i><\/span>/, 'a playoff week ahead: both, and only for those who get there');
+  assert.doesNotMatch(playoffs(14), /Playoffs/, 'a regular-season week');
+  assert.match(ui.weekNav({ week: 17, currentWeek: 17, minWeek: 1, maxWeek: 17, league: { settings: { playoff_week_start: 15, playoff_teams: 6 } } }, null), /<span><i class="playoffs" title="Playoffs: final">Playoffs<\/i><\/span>/, 'the week on now');
 });

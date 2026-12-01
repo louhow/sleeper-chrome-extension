@@ -804,6 +804,12 @@ before(async () => {
     await new Promise((resolve) => setTimeout(resolve, 1000));
     return route.fallback();
   });
+  await context.route(`https://api.sleeper.app/v1/league/${LEAGUE}`, async (route) => {
+    if (!sleeper.leagueSettings) return route.continue();
+    const res = await route.fetch();
+    const league = await res.json();
+    return route.fulfill({ response: res, json: { ...league, settings: { ...league.settings, ...sleeper.leagueSettings } } });
+  });
   await context.route('https://api.sleeper.app/v1/state/nba', async (route) => {
     // The tests' data is week 1's, whatever week Sleeper is really on.
     const res = await route.fetch();
@@ -4561,5 +4567,28 @@ test('a page left open into the next week: the week on now moves on, and the wee
     sleeper.nbaWeek = 1;
     await page.close();
     page = first;
+  }
+});
+
+test('a playoff week ahead: the week picker marks it, with its round on hover, and it fits', async () => {
+  // The playoffs moved up to week 2, so the week after the one on now is their first.
+  sleeper.leagueSettings = { playoff_week_start: 2, playoff_teams: 4 };
+  try {
+    documentBody = LOGGED_OUT;
+    await page.goto(TEAM_URL);
+    await page.locator(panel('.card .days')).first().waitFor({ timeout: 30000 });
+    assert.equal(await page.locator(panel('.week-label .playoffs')).count(), 0, 'the regular season');
+    await page.locator(panel('[data-action="next"]')).click();
+    const tag = page.locator(panel('.week-label .playoffs'));
+    await tag.waitFor();
+    assert.equal(await shadowText('.week-label b'), 'Week 2');
+    assert.equal(await tag.textContent(), 'Playoffs');
+    assert.equal(await tag.getAttribute('title'), 'Playoffs: semifinals, for the teams that make it');
+    assert.equal(await shadowText('.week-label .ahead'), 'Upcoming');
+    await page.locator(panel('.card .days')).first().waitFor();
+    await page.screenshot({ path: `${OUT}team-playoff-week.png` });
+    await assertFitsAtWidths('team tab, a playoff week ahead');
+  } finally {
+    sleeper.leagueSettings = null;
   }
 });

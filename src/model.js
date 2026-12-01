@@ -1218,6 +1218,29 @@
     return n > 0 && n < teams ? n : 0;
   }
 
+  // The playoff round a week belongs to, by the league's own rules: { round,
+  // rounds, name } ('Final', 'Semifinals', 'Quarterfinals', else 'Round 1'), or
+  // null for a regular-season week, a week past the final, and a league without
+  // playoffs (or a chopped one). The bracket halves each round, byes filling it,
+  // so playoff_teams gives the round count; playoff_round_type the weeks a round
+  // takes (0: one each, 1: a two-week final, 2: two each). With no playoff_teams
+  // the rounds can't be counted: every week from the start is one, unnamed.
+  function playoffWeek(league, week) {
+    const s = league?.settings || {};
+    const start = Number(s.playoff_week_start);
+    if (!start || s.type === 3 || !(week >= start)) return null;
+    const teams = Number(s.playoff_teams) || 0;
+    if (teams < 2) return { round: null, rounds: null, name: '' };
+    const rounds = Math.ceil(Math.log2(teams));
+    const at = week - start;
+    const round = s.playoff_round_type === 2 ? Math.floor(at / 2) + 1
+      : s.playoff_round_type === 1 ? (at > rounds ? rounds + 1 : Math.min(at + 1, rounds))
+      : at + 1;
+    if (round > rounds) return null;
+    const name = ['Final', 'Semifinals', 'Quarterfinals'][rounds - round] || `Round ${round}`;
+    return { round, rounds, name };
+  }
+
   // Who has clinched what, as Sleeper's mobile app marks its standings:
   // roster_id -> 'top' (no. 1 seed) | 'bye' | 'in' (playoffs) | 'out' (eliminated
   // from the winners bracket); teams still in the race are left out. While games
@@ -1518,7 +1541,7 @@
     taxiEligible, taxiOpen, reserveEligible, illegalReserve,
     lockedGameId, lockState, lockCheck, scoresAtStake, startedAt, seeLineup, nextTipRead, FROZEN_MS, scoreTier, scoreTiers, tierSamples, onCourt, playedGame, TIER_MIN_GAMES,
     weekPicks, weekStrip, nflGames, nflWeekPoints, recentWeeks,
-    openValue, formBars, solveLineup, bestLineup, samePlan, applySlot, bestNflLineup, cheapestAssignment, winProbability, scoreSpread, standingsRanks, standingsRows, sortStandings, playoffSpots, clinches, pastSeasonWeek, weekOver, medianOn, median, leagueMedian, medianStanding, nextLiveRead,
+    openValue, formBars, solveLineup, bestLineup, samePlan, applySlot, bestNflLineup, cheapestAssignment, winProbability, scoreSpread, standingsRanks, standingsRows, sortStandings, playoffSpots, playoffWeek, clinches, pastSeasonWeek, weekOver, medianOn, median, leagueMedian, medianStanding, nextLiveRead,
     FAAB, rosterRoom, faabLeft, claimError, sortClaims,
     startablePositions, isChopped, CHOP_DANGER, safeChances, chopBlock, chopTeamStats, chopLeagueAvg, graveyard,
   };
