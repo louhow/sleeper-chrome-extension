@@ -41,7 +41,9 @@
 
   function open() {
     const l = lineup(true);
-    if (!l?.editable || l.irBlocked?.length) return;
+    // Never a dead click: say why there's no dialog.
+    if (!l?.editable) return flash('Your lineup can\'t be changed right now.', 'error');
+    if (l.irBlocked?.length) return flash(blockTip(l), 'error');
     state.modal = { lineup: l, ...plan(l), errors: [], saving: false, busy: null, done: null };
     state.notice = null;
     behind.on();
@@ -121,6 +123,8 @@
     save(f.m, f.l, starters, `Saved${forWeek(f.l)}: ${movedText(f.l, f.next.plan.changes.filter((c) => ids.has(c.id)))}`, `row:${i}`, true);
   }
 
+  const blockTip = (l) => ui.irBlockTip(l.irBlocked.map((id) => l.reserve[id].name).join(', '));
+
   // The OPTIMIZE button, first in the Team tab's header actions while the lineup is yours to edit.
   // Sleeper re-renders its header now and then, so this runs on every page change.
   function attachButton(page) {
@@ -129,7 +133,7 @@
     if (!actions || !lineup(false)?.editable) return button?.remove();
     const full = lineup(true);
     const blocked = full?.irBlocked || [];
-    const tip = blocked.length ? ui.irBlockTip(blocked.map((id) => full.reserve[id].name).join(', '))
+    const tip = blocked.length ? blockTip(full)
       : `Propose the best starting lineup for ${full?.ahead ? `week ${full.round}` : 'this week'}`;
     const el = button || Object.assign(document.createElement('div'), {
       id: BUTTON_ID,

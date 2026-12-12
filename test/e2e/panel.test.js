@@ -469,8 +469,9 @@ const chopLeagueTab = () => `<!doctype html><title>Sleeper</title>
 
 // `wrapped`: inside Sleeper's tab frame (its tab row and scroll container), which
 // the extension's own Team and Matchup tabs take the place of. `token`: logged in.
-// `league`: another NFL league's id (CHOP_LEAGUE).
-const nflTeamTab = ({ wrapped = false, rosterId = 4, round = 7, token = false, league = NFL_LEAGUE } = {}) => `<!doctype html><title>Sleeper</title>
+// `league`: another NFL league's id (CHOP_LEAGUE). `reserve`: who the component has on IR; `injured`: player
+// id -> injury status, for players past NFL_PLAYERS.
+const nflTeamTab = ({ wrapped = false, rosterId = 4, round = 7, token = false, league = NFL_LEAGUE, reserve = [], injured = {} } = {}) => `<!doctype html><title>Sleeper</title>
 ${token ? `<script>localStorage.setItem('token', '${FAKE_TOKEN}')</script>` : "<script>localStorage.removeItem('token')</script>"}
 <style>
   body { margin: 0; background: rgb(16, 33, 49); font-family: Lato, Arial, sans-serif; color: #fff; }
@@ -501,7 +502,7 @@ ${wrapped ? '</div></div></div>' : ''}
     memoizedProps: {
       sport: 'nfl', leagueId: '${league}', round: ${round}, rosterId: ${rosterId}, isTeamOwner: true, disableEdit: false,
       league: { status: 'in_season' },
-      roster: { roster_id: ${rosterId}, players: Object.keys(players), reserve: [], taxi: [] },
+      roster: { roster_id: ${rosterId}, players: Object.keys(players), reserve: ${JSON.stringify(reserve)}, taxi: [] },
       hasTeamPlayedMap: { DET: 'complete' },
       playersMap: Object.fromEntries(Object.entries(players).map(([id, [name, pos, nflTeam, , injury]]) => [id, {
         first_name: name.split(' ')[0], last_name: name.split(' ')[1], position: pos, fantasy_positions: [pos], team: nflTeam, injury_status: injury || null,
@@ -513,6 +514,14 @@ ${wrapped ? '</div></div></div>' : ''}
         return {};
       },
       rosterUpdateStarters: async () => ({ errors: ['not in season'] }),
+      // As Sleeper's action does: saves IR, and the roster it answers with becomes the component's.
+      rosterUpdateReserve: async (leagueId, id, reserve) => {
+        const res = await fetch('https://sleeper.com/graphql', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: localStorage.getItem('token') },
+          body: JSON.stringify({ variables: {}, query: 'mutation roster_update_reserve { roster_update_reserve(league_id: "' + leagueId + '", roster_id: ' + id + ', reserve: ' + JSON.stringify(reserve) + ') { roster_id } }' }) });
+        const roster = (await res.json()).data.roster_update_reserve;
+        team.memoizedProps.roster = { ...team.memoizedProps.roster, reserve: roster.reserve };
+        return { roster };
+      },
       // Sleeper's modal layer; the player card it gets is recorded.
       openModal: (el) => window.__nflModals.push({ type: el.type, playerId: el.props.selectedPlayerId, ids: el.props.playerIds, known: Boolean(el.props.playersMap[el.props.selectedPlayerId]) }),
     },
@@ -521,7 +530,7 @@ ${wrapped ? '</div></div></div>' : ''}
   };
   window.__nflModals = [];
   // Every player Sleeper knows, as its playersMap holds them all.
-  team.memoizedProps.playersMap = new Proxy(team.memoizedProps.playersMap, { get: (map, id) => map[id] || (typeof id === 'string' ? { player_id: id, first_name: 'Any', last_name: id } : undefined) });
+  team.memoizedProps.playersMap = new Proxy(team.memoizedProps.playersMap, { get: (map, id) => map[id] || (typeof id === 'string' ? { player_id: id, first_name: 'Any', last_name: id, injury_status: ${JSON.stringify(injured)}[id] || null } : undefined) });
   // Sleeper's Team component opens its player card for a player id (Sleeper's own _onClickPlayerNews).
   team.stateNode.props = team.memoizedProps;
   team.stateNode._onClickPlayerNews = function (id) {
@@ -3458,6 +3467,7 @@ test('NFL team tab: a healthy player stuck on IR gets a red banner, and swapping
   // (a status every league allows there), with a row of his own if the week has none for him.
   const hurt = mine.players.find((id) => id !== healthy && !mine.starters.includes(id) && !(mine.taxi || []).includes(id));
   assert.ok(hurt, 'a bench player to report hurt');
+  const injured = { ...Object.fromEntries(mine.players.map((id) => [id, all[id]?.injury_status || null])), [hurt]: 'IR' };
   const projections = /api\.sleeper\.app\/projections\/nfl\/\d+\/\d+/;
   await context.route(projections, async (route) => {
     const res = await route.fetch();
@@ -3471,7 +3481,7 @@ test('NFL team tab: a healthy player stuck on IR gets a red banner, and swapping
   // Week 8's games are all still to come, so no player is locked in his spot.
   sleeper.beforeTipoff = true;
   await context.route('https://api.sleeper.app/v1/state/nfl', (route) => route.fulfill({ json: { season: '2026', season_type: 'regular', week: 7, display_week: 7, leg: 7 } }));
-  documentBody = nflTeamTab({ wrapped: true, rosterId: mine.roster_id, round: 8, token: true });
+  documentBody = nflTeamTab({ wrapped: true, rosterId: mine.roster_id, round: 8, token: true, reserve: [healthy], injured });
   try {
     await page.goto(NFL_TEAM_URL);
     await page.locator(nflPanel('.team-card')).waitFor({ timeout: 30000 });
@@ -3499,6 +3509,20 @@ test('NFL team tab: a healthy player stuck on IR gets a red banner, and swapping
     assert.deepEqual(sleeper.mutations.slice(before).map((m) => m.query.match(/mutation (\w+)/)[1]), ['roster_update_reserve']);
     assert.ok(!sleeper.nflReserve[NFL_LEAGUE][mine.roster_id].includes(healthy), 'off IR');
     await page.screenshot({ path: `${OUT}nfl-ir-blocked-done.png` });
+    // Sleeper's own Team component, which Optimize reads, knows he's off IR too: no reload needed.
+    await page.locator(nflPanel('.tools button.optimize:not([disabled])')).click();
+    await page.locator(nflDialog('.os-row')).first().waitFor({ timeout: 5000 });
+    await page.locator(nflPanel('.notice')).waitFor({ state: 'detached', timeout: 1000 });
+    await page.screenshot({ path: `${OUT}nfl-ir-optimize.png` });
+    await page.keyboard.press('Escape');
+    await page.locator(nflDialog('.modal')).waitFor({ state: 'detached' });
+    // Should the component ever still hold him on IR, Optimize says so instead of doing nothing.
+    await page.evaluate((id) => { window.__nflTeam.memoizedProps.roster.reserve = [id]; }, healthy);
+    await page.locator(nflPanel('.tools button.optimize')).click();
+    await page.locator(nflDialog('.notice.error')).waitFor({ timeout: 5000 });
+    assert.match(await page.locator(nflDialog('.notice.error')).textContent(), /^Optimize is off until .+ comes off IR/);
+    assert.equal(await page.locator(nflDialog('.modal')).count(), 0);
+    await page.screenshot({ path: `${OUT}nfl-ir-optimize-blocked.png` });
   } finally {
     delete sleeper.nflReserve[NFL_LEAGUE];
     sleeper.beforeTipoff = false;

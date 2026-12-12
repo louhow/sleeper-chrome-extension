@@ -6,10 +6,10 @@
 // league is known to be NFL and ours stays blank until its first load is in,
 // so nothing shifts.
 //   ctx: { leagueId, api, league, info: { currentWeek, tiers }, lineup(full),
-//   nflSave(detail), openDialog(), dialogOpen(), livePages (more pages whose
+//   nflSave(detail), nflSaveReserve(detail), openDialog(), dialogOpen(), livePages (more pages whose
 //   week reads live, e.g. a chopped league's League tab), onUpdate() (after
 //   any change to the panel's data) }
-(globalThis.SNP ||= {}).nflPanel = ({ leagueId, api, league, info, lineup, nflSave, openDialog, dialogOpen, livePages = [], onUpdate }) => {
+(globalThis.SNP ||= {}).nflPanel = ({ leagueId, api, league, info, lineup, nflSave, nflSaveReserve, openDialog, dialogOpen, livePages = [], onUpdate }) => {
   const { model, ui, nflPanelView, nflWeek, loaders, shared, bridge } = globalThis.SNP;
   const SLEEPER_VIEW = 'snp:nfl-sleeper-view';
   const BACK_ID = 'snp-nfl-back';
@@ -202,8 +202,9 @@ roster_standings(league_id: ${JSON.stringify(leagueId)}, round: ${Number(week)})
     state.rosters = rosters;
     await loadWeek(state.week, true);
   }
+  // Not for an IR move of ours: that save already puts Sleeper's answer in, and may have a lineup still to save.
   const stopMoved = bridge.on('snp:roster-moved', () => {
-    if (state.ready) readRosters().catch(() => {});
+    if (state.ready && !state.saving) readRosters().catch(() => {});
   });
 
   function setWeek(week) {
@@ -318,14 +319,12 @@ roster_standings(league_id: ${JSON.stringify(leagueId)}, round: ${Number(week)})
     setStarters(l.roster.roster_id, starters);
   }
 
-  // Saves a roster's IR the way Sleeper's web app does.
+  // Saves a roster's IR through Sleeper's Team component, as lineups do: Optimize
+  // reads the lineup off it, and would otherwise find the player still on IR.
   async function saveReserve(rosterId, reserve) {
-    const res = await api.graphql('roster_update_reserve', `mutation roster_update_reserve {
-roster_update_reserve(league_id: ${JSON.stringify(leagueId)}, roster_id: ${Number(rosterId)}, reserve: ${JSON.stringify(reserve)}) {
-  roster_id starters players reserve taxi
-}
-}`, { auth: true });
-    Object.assign(state.rosters.find((r) => r.roster_id === rosterId), res.roster_update_reserve);
+    const result = await nflSaveReserve({ rosterId, reserve });
+    if (!result.ok) throw new Error(result.error);
+    Object.assign(state.rosters.find((r) => r.roster_id === rosterId), { reserve: result.reserve, ...(result.players && { players: result.players }) });
   }
 
   async function saveStarters(l, starters, okText) {
@@ -489,6 +488,7 @@ update_matchup_leg(league_id: ${JSON.stringify(leagueId)}, roster_id: ${Number(r
     if (action === 'optimize') {
       // The dialog covers the tab, so a notice still showing goes with it.
       state.notice = null;
+      schedule();
       if (state.page === 'matchup') return optimizeFromMatchup();
       return openDialog();
     }

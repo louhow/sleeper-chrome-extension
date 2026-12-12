@@ -1806,24 +1806,30 @@
     return sendRequest.apply(this, arguments);
   };
 
-  // Saves a lineup through Sleeper's own actions, so its screen updates as if you'd made the swaps.
-  bridge.answerLater('snp:nfl-lineup-save', async ({ leagueId, rosterId, round, starters }) => {
+  // Saves a lineup or IR through Sleeper's own actions, so its screen (and the
+  // lineup Optimize reads off it) updates as if you'd made the moves.
+  // `action(props, rosterId)` sends it; answers { ok, error } plus what `reply` takes from the result.
+  async function teamSave({ leagueId, rosterId }, action, reply = () => ({})) {
     try {
       const p = teamFiber()?.memoizedProps;
       const rid = p && (p.roster?.roster_id ?? p.rosterId);
-      // The round may be ahead of the one Sleeper's tab shows (the extension's own
-      // tab goes forward, and Sleeper's action takes any round); one behind it is over.
-      if (!p || String(p.leagueId) !== leagueId || rid !== rosterId || !(round >= p.round)) {
-        throw new Error('The Team tab changed; open Optimize again');
-      }
-      const res = lineupOnLeg(p.league)
-        ? await p.updateMatchupLeg(leagueId, rid, round, round, starters)
-        : await p.rosterUpdateStarters(leagueId, rid, starters);
+      if (!p || String(p.leagueId) !== leagueId || rid !== rosterId) throw new Error(TAB_CHANGED);
+      const res = await action(p, rid);
       const error = res?.errors?.[0];
-      if (error) throw new Error(typeof error === 'string' ? error : error.message || 'Sleeper refused the lineup');
-      return { ok: true };
+      if (error) throw new Error(typeof error === 'string' ? error : error.message || 'Sleeper refused the move');
+      return { ok: true, ...reply(res) };
     } catch (err) {
       return { ok: false, error: String(err.message || err) };
     }
-  });
+  }
+  const TAB_CHANGED = 'The Team tab changed; try that again';
+  bridge.answerLater('snp:nfl-lineup-save', ({ leagueId, rosterId, round, starters }) => teamSave({ leagueId, rosterId }, (p, rid) => {
+    // The round may be ahead of the one Sleeper's tab shows (the extension's own
+    // tab goes forward, and Sleeper's action takes any round); one behind it is over.
+    if (!(round >= p.round)) throw new Error(TAB_CHANGED);
+    return lineupOnLeg(p.league) ? p.updateMatchupLeg(leagueId, rid, round, round, starters) : p.rosterUpdateStarters(leagueId, rid, starters);
+  }));
+  bridge.answerLater('snp:nfl-reserve-save', ({ leagueId, rosterId, reserve }) => teamSave({ leagueId, rosterId },
+    (p, rid) => p.rosterUpdateReserve(leagueId, rid, reserve),
+    (res) => ({ reserve: res?.roster?.reserve || [], players: res?.roster?.players || null })));
 })();

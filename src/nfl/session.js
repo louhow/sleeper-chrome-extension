@@ -14,11 +14,13 @@
   const lineup = (full) => bridge.ask('snp:nfl-lineup', { leagueId, full });
   // Saves starters through Sleeper's Team component: { ok, error }.
   const nflSave = (detail) => bridge.call('snp:nfl-lineup-save', { leagueId, ...detail });
+  // Saves IR the same way: { ok, error, reserve, players }.
+  const nflSaveReserve = (detail) => bridge.call('snp:nfl-reserve-save', { leagueId, ...detail });
   // The tab's handlers go first, so an Escape that closes the dialog doesn't also cancel a swap under it.
   const chopped = model.isChopped(league);
   let optimizer = null;
   const panel = nflPanel({
-    leagueId, api, league, info, lineup, nflSave, openDialog: () => optimizer.open(), dialogOpen: () => optimizer.isOpen(),
+    leagueId, api, league, info, lineup, nflSave, nflSaveReserve, openDialog: () => optimizer.open(), dialogOpen: () => optimizer.isOpen(),
     livePages: chopped ? ['league'] : [],
     // The OPTIMIZE button in Sleeper's header follows the week the compact tab shows.
     onUpdate: () => { (chop ?? standings).refresh(); leagueCards.refresh(); optimizer?.attachButton(page); },

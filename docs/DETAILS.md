@@ -48,7 +48,7 @@ How the extension works: what it shows, the Sleeper API calls it makes, and how 
 - Taxi moves on your own roster, following the league's taxi settings (see below). Only badges with a legal move are clickable.
 - IR moves on your own roster: players whose injury status the league allows (`reserve_allow_out`, `_dtd`, `_dnr` and so on; IR and PUP always) can go onto IR from the bench or the lineup, or trade places with an IR player. Coming off IR into an open spot needs room on the active roster.
 - A player on IR the league no longer allows there (healthy, or a status it doesn't accept) freezes the lineup, NBA and NFL: Sleeper's apps check this on the client and its API doesn't, so the extension does. The only move left is taking that player off IR (onto an open bench spot, or trading places with an IR-eligible player: `model.canMove`), a red banner above the lineup names them ("You have 1 player no longer eligible in IR", as Sleeper's mobile app words it) and tints their row, the Optimize lineup button is disabled (its tooltip says why) and the Starters hint names who to move.
-- The NFL Team tab edits IR and shows open bench spots like NBA (`reserveEditable`, current week only); an IR move saves through GraphQL `roster_update_reserve` (starters going to IR leave the lineup first, then IR, then the final lineup), while starters still save through Sleeper's Team component. Sleeper's own Team component may lag a reserve save until it refreshes.
+- The NFL Team tab edits IR and shows open bench spots like NBA (`reserveEditable`, current week only); an IR move saves through Sleeper's Team component (its own `rosterUpdateReserve`, asked for with `snp:nfl-reserve-save`), as starters do: starters going to IR leave the lineup first, then IR, then the final lineup. So that component, which Optimize lineup reads, knows about the move at once, and Optimize works right after a player comes off IR.
 
 #### Taxi rules
 
@@ -413,6 +413,7 @@ It opens the same dialog as the NBA version, with no warnings to tick through: o
 - Questionable and Doubtful players can start; when one moves into the lineup their row is flagged ("Questionable: check the news") with a note at the top.
 - Every apply works the plan out again first, then saves through Sleeper's own Team component (`updateMatchupLeg` once the draft is done until the league is complete, `roster_update_starters` otherwise, as its `_updateRoster` does: `model.lineupOnLeg`, which the NBA saves follow too), so Sleeper's screen updates as if you'd made the swaps.
 - A player's name or headshot in the dialog opens Sleeper's own player card, as on the compact tabs, in front of the dialog (which steps behind it while the card is open, `shared.behindSleeperCard`).
+- If the lineup can't be optimized after all (a player Sleeper's component still holds on IR, or a lineup that's no longer yours to change), the button says why instead of doing nothing.
 - The save notice shows in the compact tab when it's on screen, else under the dialog's layer; never both.
 
 How it hooks in: `src/page-hook.js` reads the lineup from Sleeper's Team component props (slots and starters as shown, roster, players, `hasTeamPlayedMap`) and each row's projection (`proj` stats and `scoringSettings`), and answers the extension's `snp:nfl-lineup` ask synchronously.
