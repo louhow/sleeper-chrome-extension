@@ -531,7 +531,7 @@
       if (!s) return [id, s];
       if (played) s[GP_KEY] = played[id] ?? 0;
       if (recent) s[RECENT_KEY] = recent.avg[id] ?? 0;
-      if (schedule) s[WEEK_KEY] = (schedule.teams[schedule.teamOf[id]] || []).filter((d) => d === 'left').length;
+      if (schedule) s[WEEK_KEY] = (schedule.own?.[id]?.states || schedule.teams[schedule.teamOf[id]] || []).filter((d) => d === 'left').length;
       return [id, s];
     }));
     if (!adminOn) return out;
@@ -794,10 +794,11 @@
   // game played wears its score's color (green, yellow, red, as on the Team
   // tab); hovering a mark says the game and its score or tip-off.
   function weekStrip(cell, schedule, team, id) {
-    const states = schedule?.teams[team];
+    const own = schedule?.own?.[id]; // traded this week: their games aren't all this team's
+    const states = own?.states ?? schedule?.teams[team];
     cell.querySelector(':scope > .snp-value')?.remove();
     const el = overlay(cell, 'snp-week');
-    const games = schedule?.games?.[team] || [];
+    const games = own?.games ?? schedule?.games?.[team] ?? [];
     const scores = schedule?.points?.[id] || {};
     const sig = states ? `${team}|${states.join()}|${JSON.stringify(games.map((g) => g && scores[g.id]))}` : '';
     if (el.dataset.sig === sig) return;

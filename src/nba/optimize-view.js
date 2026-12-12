@@ -112,7 +112,7 @@
       : info.fixed === 'locked' ? `${lockIcon()}Locked`
       : info.fixed === 'live' ? 'Playing'
       : 'No change';
-    const sub = info.fixed === 'locked' ? `${score(s, info.locked.actual ?? 0)} ${esc(gameLabel(info.locked))}`
+    const sub = info.fixed === 'locked' ? (info.locked ? `${score(s, info.locked.actual ?? 0)} ${esc(gameLabel(info.locked))}` : 'Locked game')
       : notYet ? `${score(s, notYet.actual)} ${esc(gameLabel(notYet.game))}${unsureTag(notYet)} · ${openText(s, notYet)} · ${esc(upcoming(s, cur))}`
       : maybe ? `<span title="Lockable only if they were starting when it tipped off; the extension didn't see your lineup then">${score(s, maybe.actual)} ${esc(gameLabel(maybe.game))} · lockable if started</span> · ${esc(upcoming(s, cur))}`
       : info.final > 0 ? `${esc(upcoming(s, cur))} · their ${score(s, info.final)} stays in the slot`

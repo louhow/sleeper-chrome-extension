@@ -9,6 +9,7 @@ How the extension works: what it shows, the Sleeper API calls it makes, and how 
 - Team card: avatar, record, this week's points, Lock-In projection, opponent.
   Points are Sleeper's running total, added up from your lineup as Sleeper does (each starter's locked game, else their final game once it is done; an open game counts only when locked), because the public matchup Sleeper serves is cached for minutes and lags a lineup change. Sleeper's leg points, or a commissioner's custom points, win when set.
 - Starters, bench, injured reserve and taxi squad, each player with a Monday-Sunday strip of games: projected points (actual once played), opponent, tip-off time.
+- A player traded during the week keeps the games they played for their old team (the week's stat rows say which team each was for), so a lock on one still shows, and their new team's games from before the trade are left out. The Matchup tab, Optimize lineup and the Players tab's Week column go by the same games.
 - Each game cell shows where the game stands under Lock-In:
 
   | State | Looks like |
@@ -107,6 +108,7 @@ Nothing is written until you apply a row or press Apply all; Cancel, ✕, the ba
 - Slots no one can fill that day go to the players with the most projected points per game left this week.
 - Lineup: tries every way to fit the movable players into the starting slots and keeps the highest total, so scarce slots go to the players who can only fill them. Ties keep the most players where they are, then put players in their most specific slot.
 - Locked-in players and players in a game right now stay put.
+  Sleeper takes one lock per player a week and turns down the whole save over a second, so a player it holds a lock for is never offered another.
 - Losses: benching a starter whose finished game was worth locking (or green) gives that score up (bench players can't lock in). The row turns yellow ("Drops lock-in 12.42 Tue vs OKC") with a yellow note at the top; Apply still works.
 - Green scores (see [Score colors](#score-colors)): giving one up turns the row red, explains it at the top, and keeps that row's Apply and Apply all ("Apply all and lose N pts") disabled until you tick "Bench … anyway".
 - Scores in the dialog are colored by tier, like the game log.

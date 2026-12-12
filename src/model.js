@@ -67,11 +67,30 @@
     ].join(', ');
   }
 
-  // One cell per day of the week for a player's NBA team.
-  function playerDays(week, team, playerId) {
-    const games = week.gamesByTeam[team] || {};
-    return week.days.map((date) => {
-      const game = games[date];
+  // Stat rows -> { [playerId]: { [date]: the team they were on that day } }.
+  // Sleeper keeps a row for a game sat out too, so it covers each game their team played.
+  function teamsByDate(rows) {
+    const out = {};
+    for (const r of rows) if (r.team && r.date) (out[r.player_id] ||= {})[r.date] = r.team;
+    return out;
+  }
+
+  // A player's week, a { date, team, game } per day: `team`'s games (the one
+  // they're on now), except around a trade. Games up to their last one for
+  // another team (`was`, their teamsByDate entry) are the ones they were there
+  // for: the old team's, and none of the new team's from before they joined.
+  function teamDays(byTeam, days, team, was = {}) {
+    const moved = days.filter((date) => was[date] && was[date] !== team).at(-1);
+    return days.map((date) => {
+      const on = moved && date <= moved ? was[date] : team;
+      return { date, team: on, game: byTeam[on]?.[date] };
+    });
+  }
+
+  // One cell per day of the week for a player: their NBA team's games, or the
+  // ones they played for the team they were traded from (week.teamsByDate).
+  function playerDays(week, currentTeam, playerId) {
+    return teamDays(week.gamesByTeam, week.days, currentTeam, week.teamsByDate?.[playerId]).map(({ date, team, game }) => {
       if (!game) return { date };
       const home = game.home === team;
       return {
@@ -343,18 +362,21 @@
     const games = days.filter((d) => d.game);
     const lockId = lockedGameId(lockValue);
     const locked = lockId == null ? null : games.find((d) => String(d.game.id) === String(lockId)) ?? null;
+    // Sleeper takes one lock a week, so a lock on a game not in `days` still shuts the rest.
+    const taken = lockId != null;
     const lastDone = games.filter((d) => d.game.status === 'complete').at(-1) ?? null;
     const next = games.find((d) => d.game.status !== 'complete') ?? null;
     const nextStarted = Boolean(next) && (next.game.status === 'in_game' || (next.game.start != null && next.game.start <= now));
-    const open = !locked && Boolean(lastDone) && !nextStarted;
+    const open = !taken && Boolean(lastDone) && !nextStarted;
     const was = open ? (started ? started(lastDone.game) : true) : null;
     const lockable = open && was === true;
     // Can't tell whether they started it, so it may or may not be lockable.
     const unsure = open && was == null;
-    const counted = locked ?? (next ? null : games.at(-1) ?? null);
+    const counted = locked ?? (taken || next ? null : games.at(-1) ?? null);
     return {
       games,
       locked,
+      taken,
       lockable,
       unsure,
       // Finished, still in the window, but played on the bench.
@@ -364,7 +386,7 @@
       counted,
       points: counted ? counted.actual ?? 0 : null,
       livePoints: counted ? counted.actual ?? 0 : 0,
-      yetToPlay: !locked && Boolean(next),
+      yetToPlay: !taken && Boolean(next),
     };
   }
 
@@ -509,7 +531,8 @@
   // The NBA Players tab's week strip, per team and day of `days`: where each
   // game stands (gameState), the game (id, opponent, home, tip-off), and each
   // player's points and score tier per game played (`rows`, the week's per-game
-  // stat rows, or null while they load).
+  // stat rows, or null while they load). `own`: the same two lists for a
+  // player traded during the week, whose games aren't all their team's.
   //   byTeam: gamesByTeam; teams: player id -> NBA team.
   function weekStrip({ days, byTeam, rows, teams, settings, tiers, now }, score) {
     const points = {};
@@ -519,11 +542,20 @@
       // With its color, as the Team tab and game log show it.
       (points[id] ||= {})[game] = { fpts, tier: scoreTier(fpts, tiers) };
     }
+    const state = (g) => gameState(g, now);
+    const info = (g, team) => (g ? { id: g.id, home: g.home === team, opponent: g.home === team ? g.away : g.home, start: g.start } : null);
     const byDay = (fn) => Object.fromEntries(Object.entries(byTeam).map(([team, games]) => [team, days.map((d) => fn(games[d], team))]));
+    const own = {};
+    for (const [id, was] of Object.entries(teamsByDate(rows || []))) {
+      if (!teams[id] || Object.values(was).every((team) => team === teams[id])) continue;
+      const list = teamDays(byTeam, days, teams[id], was);
+      own[id] = { states: list.map((d) => state(d.game)), games: list.map((d) => info(d.game, d.team)) };
+    }
     return {
       days, teamOf: teams, points, pointsReady: Boolean(rows), tiers,
-      teams: byDay((g) => gameState(g, now)),
-      games: byDay((g, team) => (g ? { id: g.id, home: g.home === team, opponent: g.home === team ? g.away : g.home, start: g.start } : null)),
+      teams: byDay(state),
+      games: byDay(info),
+      own,
     };
   }
 
@@ -676,7 +708,7 @@
     // so kept, their slot scores it (unless they're known to have played it on the bench).
     const done = st.games.filter((d) => d.game.status === 'complete').at(-1);
     const best = left.reduce((top, d) => ((d.proj ?? 0) > (top?.proj ?? 0) ? d : top), null);
-    const final = starting && !st.locked && !left.length && done && !st.benched ? done : null;
+    const final = starting && !st.taken && !left.length && done && !st.benched ? done : null;
     return {
       final,
       // A finished game that may be lockable: it's unknown whether they started it.
@@ -691,7 +723,7 @@
       // The game that projection is for.
       openGame: best && (best.proj ?? 0) > 0 ? best : null,
       value: Math.max(perGame, banked?.actual ?? 0, final?.actual ?? 0),
-      fixed: st.locked ? 'locked' : st.games.some((d) => gameLive(d.game, now)) ? 'live' : null,
+      fixed: st.taken ? 'locked' : st.games.some((d) => gameLive(d.game, now)) ? 'live' : null,
       locked: st.locked,
     };
   }
@@ -1536,7 +1568,7 @@
 
   return {
     ranks, rankShift, shiftTint, adminDeltas,
-    weekDays, sideTeam, gameState, gamesByTeam, pointsByGame, statLine, playerDays, lockInDefault, ownedPicks, pickSeasons, PICK_SEASONS, tradedPick, tradeSides, pickBecame, lastWeek,
+    weekDays, sideTeam, gameState, gamesByTeam, pointsByGame, statLine, teamsByDate, playerDays, lockInDefault, ownedPicks, pickSeasons, PICK_SEASONS, tradedPick, tradeSides, pickBecame, lastWeek,
     spotRefs, swapTargets, autosubOptions, withAutosub, liveSubs, applyMove, describeMove, lineupOnLeg, nextTeam,
     taxiEligible, taxiOpen, reserveEligible, illegalReserve,
     lockedGameId, lockState, lockCheck, scoresAtStake, startedAt, seeLineup, nextTipRead, FROZEN_MS, scoreTier, scoreTiers, tierSamples, onCourt, playedGame, TIER_MIN_GAMES,

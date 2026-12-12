@@ -45,6 +45,7 @@
       matchups: matchups || [],
       days: model.weekDays(games),
       gamesByTeam: model.gamesByTeam(games),
+      teamsByDate: model.teamsByDate(stats || []),
       games: games.map((g) => ({ start: g.start_time, status: g.status })),
       projRows: projections || [],
       statRows: stats || [],

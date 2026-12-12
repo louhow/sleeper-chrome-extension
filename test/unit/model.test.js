@@ -858,6 +858,52 @@ test('lock check: a starter\'s finished game can be locked until the next tips o
   assert.equal(model.lockCheck({ week, locks: { p: 'g1' } }, 'p', 'LAL', now).error, 'That game can no longer be locked', 'already locked');
 });
 
+// Traded from BKN to NOP after the 22nd: NOP's game on the 20th isn't theirs, BKN's on the 25th no longer is.
+function tradedWeek() {
+  const games = [
+    score('b1', '2026-10-20', 'BKN', 'CHI', { status: 'complete' }), score('n1', '2026-10-20', 'NOP', 'GSW', { status: 'complete' }),
+    score('x1', '2026-10-22', 'BKN', 'NOP', { status: 'complete' }),
+    score('b2', '2026-10-25', 'BKN', 'BOS'), score('n2', '2026-10-25', 'SAC', 'NOP'),
+  ];
+  const rows = [
+    { player_id: 'p', game_id: 'b1', date: '2026-10-20', team: 'BKN', stats: { sp: 1800, pts: 36.2 } },
+    { player_id: 'p', game_id: 'x1', date: '2026-10-22', team: 'BKN', stats: { sp: 1800, pts: 42.1 } },
+    { player_id: 'n', game_id: 'n1', date: '2026-10-20', team: 'NOP', stats: {} },
+  ];
+  const proj = { p: { n2: 33 } };
+  return { games, rows, week: { days: model.weekDays(games), gamesByTeam: model.gamesByTeam(games), teamsByDate: model.teamsByDate(rows), proj,
+    actual: model.pointsByGame(rows, { pts: 1 }, scoring.scoreStats) } };
+}
+
+test('a player traded during the week keeps the games of the team they left, and none of the new team\'s from before', () => {
+  const { week, rows } = tradedWeek();
+  const played = (team, id) => plain(model.playerDays(week, team, id).filter((d) => d.game).map((d) => [d.game.id, d.home ? 'vs' : '@', d.opponent]));
+  assert.deepEqual(played('NOP', 'p'), [['b1', 'vs', 'CHI'], ['x1', 'vs', 'NOP'], ['n2', '@', 'SAC']]);
+  assert.deepEqual(played('NOP', 'n'), [['n1', 'vs', 'GSW'], ['x1', '@', 'BKN'], ['n2', '@', 'SAC']], 'a teammate who was there all week');
+  assert.deepEqual(played('NOP', 'none'), played('NOP', 'n'), 'no stat rows: the team\'s games');
+  const strip = model.weekStrip({ days: week.days, byTeam: week.gamesByTeam, rows, teams: { p: 'NOP', n: 'NOP' }, settings: { pts: 1 }, tiers: null,
+    now: Date.parse('2026-10-24T12:00:00Z') }, scoring.scoreStats);
+  assert.deepEqual(Object.keys(strip.own), ['p'], 'only the player who moved');
+  assert.deepEqual(plain(strip.own.p.states), ['', 'done', '', 'done', '', '', 'left']);
+  assert.deepEqual(plain(strip.own.p.games.filter(Boolean).map((g) => g.id)), ['b1', 'x1', 'n2']);
+});
+
+test('Optimize never locks a second game for a player already locked, on a traded-away team\'s game or one it can\'t place', () => {
+  const now = Date.parse('2026-10-24T12:00:00Z');
+  const { week } = tradedWeek();
+  const l = (locks, w = week) => ({ slots: ['SF'], starters: ['p'], bench: [], locks, tiers: null, week: w, players: { p: { team: 'NOP', positions: ['SF'] } } });
+  assert.deepEqual(plain(model.bestLineup(l({}), now).locks.map((k) => k.game.game.id)), ['x1'], 'with no lock, the later game is offered');
+  const locked = model.bestLineup(l({ p: 'b1' }), now);
+  assert.deepEqual(plain(locked.locks), []);
+  assert.equal(locked.info.p.fixed, 'locked');
+  assert.equal(locked.info.p.locked.actual, 36.2, 'the score that counts is the locked one');
+  // No stat rows to place the game by: still locked, still nothing to offer.
+  const blind = model.bestLineup(l({ p: 'b1' }, { ...week, teamsByDate: {} }), now);
+  assert.deepEqual(plain(blind.locks), []);
+  assert.equal(blind.info.p.fixed, 'locked');
+  assert.ok(model.lockCheck(l({ p: 'b1' }, { ...week, teamsByDate: {} }), 'p', 'NOP', now).error);
+});
+
 test('week picks: games played, or each player\'s best or worst game as one game played, skipping games sat out', () => {
   const rows = [
     { player_id: 'a', game_id: 'g1', stats: { sp: 1800, pts: 30 } },
