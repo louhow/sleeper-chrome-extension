@@ -658,6 +658,22 @@ async function seedLegs(round) {
     points: null, proj_points: 157.23, max_points: null, custom_points: null, starters_games: {}, subs: null,
   }));
 }
+// The tests expect full active rosters with empty IR, which the live league can't be counted on for: players
+// on IR come off it only while there's room for them, and a roster still short is filled with free agents.
+async function fillRosters(rosters) {
+  const { roster_positions: slots } = await (await fetch(`https://api.sleeper.app/v1/league/${LEAGUE}`)).json();
+  let spare = null;
+  for (const r of rosters) {
+    const reserve = r.reserve || [];
+    const kept = (r.players || []).filter((id) => !reserve.includes(id));
+    const room = Math.max(0, slots.length + (r.taxi || []).length - kept.length);
+    const back = reserve.slice(0, room);
+    // From the end of the list: the tests add players from its start.
+    if (back.length < room) spare ??= (await freeAgents(Infinity)).map((p) => p.id);
+    r.players = [...kept, ...back, ...(back.length < room ? spare.splice(back.length - room) : [])];
+    r.reserve = [];
+  }
+}
 async function answerGraphql(route) {
   const req = route.request();
   const auth = req.headers().authorization;
@@ -679,9 +695,8 @@ async function answerGraphql(route) {
   if (!sleeper.rosters) {
     sleeper.rostersLoading ??= fetch(`https://api.sleeper.app/v1/league/${LEAGUE}/rosters`)
       .then((res) => res.json())
-      .then((rosters) => {
-        // The tests expect full active rosters with empty IR; the live league can move players to IR.
-        for (const r of rosters) r.reserve = [];
+      .then(async (rosters) => {
+        await fillRosters(rosters);
         sleeper.rosters = rosters;
         sleeper.rostersLoading = null;
       });
@@ -1708,7 +1723,7 @@ test('IR: Out players move onto IR from the bench or the lineup', async () => {
   const myRoster = rosters.find((r) => r.owner_id === sleeper.me);
   await seedLegs(1);
   const starters = sleeper.legs[1].find((l) => l.roster_id === myRoster.roster_id).starters;
-  const benchId = myRoster.players.find((id) => !starters.includes(id) && !(myRoster.taxi || []).includes(id));
+  const benchId = myRoster.players.find((id) => !starters.includes(id) && !(myRoster.taxi || []).includes(id) && !(myRoster.reserve || []).includes(id));
   const starterId = starters[0];
   sleeper.injured = new Set([benchId, starterId]);
 
@@ -3465,13 +3480,14 @@ test('NFL team tab: a healthy player stuck on IR gets a red banner, and swapping
   // The way out needs an IR-eligible bench player to trade places with him, which the live
   // roster can't be counted on for: the mock's projections report one bench player as on IR
   // (a status every league allows there), with a row of his own if the week has none for him.
+  // Everyone else is healthy: a Week 8 starter hurt since then could trade places with him too.
   const hurt = mine.players.find((id) => id !== healthy && !mine.starters.includes(id) && !(mine.taxi || []).includes(id));
   assert.ok(hurt, 'a bench player to report hurt');
-  const injured = { ...Object.fromEntries(mine.players.map((id) => [id, all[id]?.injury_status || null])), [hurt]: 'IR' };
+  const injured = { ...Object.fromEntries(mine.players.map((id) => [id, null])), [hurt]: 'IR' };
   const projections = /api\.sleeper\.app\/projections\/nfl\/\d+\/\d+/;
   await context.route(projections, async (route) => {
     const res = await route.fetch();
-    const rows = (await res.json()).map((r) => (String(r.player_id) === hurt ? { ...r, player: { ...r.player, injury_status: 'IR' } } : r));
+    const rows = (await res.json()).map((r) => (String(r.player_id) in injured ? { ...r, player: { ...r.player, injury_status: injured[r.player_id] } } : r));
     if (!rows.some((r) => String(r.player_id) === hurt)) {
       const p = all[hurt];
       rows.push({ player_id: hurt, team: p.team, player: { first_name: p.first_name, last_name: p.last_name, position: p.position, fantasy_positions: p.fantasy_positions, team: p.team, injury_status: 'IR' }, stats: {} });
@@ -3763,13 +3779,16 @@ test('chopped league tab: your safe status, the chopping block and the graveyard
   await page.goto(`https://sleeper.com/leagues/${CHOP_LEAGUE}/league`);
   const tab = (sel) => page.locator(`#sleeper-nfl-chop .chop-tab ${sel}`);
   await tab('.chop-row[data-open-team]').first().waitFor({ timeout: 30000 });
-  // Every team still alive, once, worst first: one in the chop zone, three in danger, the rest safe.
+  // Every team still alive, once, worst first: one in the chop zone, up to three in danger, the rest safe.
+  // The best team is always safe, so late in the season fewer are in danger, and the last one left is only safe.
+  const chop = alive.length > 1 ? 1 : 0;
+  const danger = Math.max(0, Math.min(3, alive.length - 2));
   assert.equal(await tab('.chop-row[data-open-team]').count(), alive.length);
   const zones = await tab('.chop-row[data-open-team]').evaluateAll((els) => els.map((el) => el.classList[1]));
-  assert.deepEqual(zones, ['chop', 'danger', 'danger', 'danger', ...Array(alive.length - 4).fill('safe')]);
+  assert.deepEqual(zones, [...Array(chop).fill('chop'), ...Array(danger).fill('danger'), ...Array(alive.length - chop - danger).fill('safe')]);
   const ranks = await tab('.chop-row[data-open-team] .chop-rank').allTextContents();
   assert.deepEqual(ranks.map(Number), alive.map((_, i) => alive.length - i));
-  assert.deepEqual(await tab('.chop-zone').allTextContents(), ['Chop zone', 'Danger', 'Safe']);
+  assert.deepEqual(await tab('.chop-zone').allTextContents(), [...(chop ? ['Chop zone'] : []), ...(danger ? ['Danger'] : []), 'Safe']);
   // Each: safe chance, starters played, FAAB left, points and projection.
   for (const row of await tab('.chop-row[data-open-team]').all()) assert.match(await row.innerText(), /\d+%\s+\d+\/\d+\s+\$\d+\s+(–|\d+\.\d\d)\s+\d+\.\d\d$/);
   // Yours: rank among the teams alive, points per week, FAAB left and its safe chance; its row marked.
