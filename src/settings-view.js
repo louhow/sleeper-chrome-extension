@@ -18,7 +18,7 @@
         <span><b>Sleeper's new beta site</b><span class="sub">Sleeper's redesigned fantasy website. The extension doesn't run there; its menu has "Back to Classic Fantasy".</span></span>
         <button data-action="beta">Switch</button>
       </div>` : '';
-    return `<div class="page-layer">${dialog('Sleeper Chrome Extension', 'Settings are saved in this browser.', `<div class="dialog-body">${rows}${betaRow}</div>
+    return `<div class="page-layer">${dialog('Unofficial Tools for Sleeper', 'Settings are saved in this browser.', `<div class="dialog-body">${rows}${betaRow}</div>
       <footer class="dialog-foot settings-foot">
         <button data-action="account">Sleeper account settings</button>
         <button class="primary" data-action="close-modal">Done</button>

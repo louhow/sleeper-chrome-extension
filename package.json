@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "test": "TZ=America/New_York node --test 'test/unit/*.test.js'",
-    "test:e2e": "node test/e2e/run.js"
+    "test:e2e": "node test/e2e/run.js",
+    "package": "rm -f store/extension.zip && zip -rq store/extension.zip manifest.json LICENSE src icons -x '*.svg' '*.DS_Store'"
   },
   "devDependencies": {
     "playwright": "^1.64.1"
