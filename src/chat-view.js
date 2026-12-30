@@ -6,7 +6,7 @@
 //   picks "originalRosterId,season,round,newRosterId,oldRosterId", budget
 //   "fromRosterId,toRosterId,amount", players { playerId: player } and names { rosterId: name }.
 (globalThis.SNP ||= {}).chatView = (() => {
-  const { esc, CDN, ordinal } = globalThis.SNP.ui;
+  const { esc, ordinal } = globalThis.SNP.ui;
   const TITLES = {
     complete: 'A trade has been completed.',
     pending: 'A trade is waiting to process.',
@@ -37,18 +37,15 @@
     return list;
   }
 
-  // A team defense's id is its team, and its picture that team's logo.
+  // A team defense's picture is its sport's ball, a player's the outline (art.js).
   function playerLine(id, p = {}) {
     const defense = p.position === 'DEF';
     const first = p.first_name || '';
     const name = defense ? `${first} ${p.last_name || ''}`.trim() : `${first.slice(0, 1)}${first ? '. ' : ''}${p.last_name || ''}`.trim();
-    const sport = encodeURIComponent(p.sport || 'nfl');
     return {
       name: name || `Player ${id}`,
       sub: [p.position, p.team].filter(Boolean).join(' - '),
-      photo: defense
-        ? `${CDN}/images/team_logos/${sport}/${encodeURIComponent(String(id).toLowerCase())}.png`
-        : `${CDN}/content/${sport}/players/thumb/${encodeURIComponent(id)}.jpg`,
+      photo: defense ? globalThis.SNP.art.ball(p.sport || 'nfl') : globalThis.SNP.art.head,
       position: String(p.position || '').toLowerCase(),
     };
   }

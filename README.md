@@ -12,7 +12,8 @@ Chrome extension (MV3) that fills in what Sleeper's website leaves out, across s
 
 Everything runs locally in your browser.
 There is no server: the extension talks to Sleeper, the same way Sleeper's own site does (and to ESPN for one thing, below).
-It calls `api.sleeper.app` and `sleeper.com` for league data, and loads player headshots, team logos and avatars from Sleeper's image CDN (`sleepercdn.com`).
+It calls `api.sleeper.app` and `sleeper.com` for league data, and loads users' avatars from Sleeper's image CDN (`sleepercdn.com`).
+Its own views draw an outline for every player and the sport's ball for every team, not real headshots or logos.
 The one exception: the player cards' real-life draft and contract, which Sleeper doesn't have, come from ESPN's public API (`site.web.api.espn.com`, `sports.core.api.espn.com`). Opening a card sends ESPN that player's name, nothing about you or your league; the answers are kept in your browser (a draft for good, a contract for a day).
 No data is sent to the author, we never see your data.
 Full policy: [PRIVACY.md](PRIVACY.md).

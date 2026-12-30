@@ -1,7 +1,7 @@
 // Render helpers the NFL views share: Sleeper's NFL slot badges, headshots
-// (team logos for defenses) and injury tags. Pure: data -> HTML.
+// (a football for defenses) and injury tags. Pure: data -> HTML.
 (globalThis.SNP ||= {}).nflUi = (() => {
-  const { esc, CDN } = globalThis.SNP.ui;
+  const { esc } = globalThis.SNP.ui;
 
   // Sleeper's slot colors; flex slots show the letters of the positions they take.
   const FLEX_LETTERS = { FLEX: ['W', 'R', 'T'], WRRB_FLEX: ['W', 'R'], REC_FLEX: ['W', 'T'], SUPER_FLEX: ['W', 'R', 'T', 'Q'] };
@@ -22,10 +22,8 @@
     return `<${tag} class="slot nfl ${esc(cls)}"${button}>${esc(slot === 'IDP_FLEX' ? 'IDP' : slot)}</${tag}>`;
   }
 
-  // Team defenses use the team logo; everyone else their headshot.
-  const headshot = (id, p) => (p?.position === 'DEF'
-    ? `${CDN}/images/team_logos/nfl/${encodeURIComponent(String(id).toLowerCase())}.png`
-    : `${CDN}/content/nfl/players/thumb/${encodeURIComponent(id)}.jpg`);
+  // A team defense shows a football; everyone else the player outline (art.js).
+  const headshot = (id, p) => (p?.position === 'DEF' ? globalThis.SNP.art.ball('nfl') : globalThis.SNP.art.head);
 
   function injury(p) {
     if (!p?.injury) return '';

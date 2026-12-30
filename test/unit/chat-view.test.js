@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { loadSnp } from './load.js';
 
 const { chatView } = loadSnp();
+const { art } = loadSnp();
 
 const trade = {
   status: 'complete',
@@ -40,14 +41,14 @@ test('sides: a team whose owner has not loaded falls back to its roster number',
   assert.equal(chatView.sides({ ...trade, names: {} })[0].name, 'Team 1');
 });
 
-test('tradeHtml: names each team and writes out every asset, a defense by its logo', () => {
+test('tradeHtml: names each team and writes out every asset, a defense by a football', () => {
   const html = chatView.tradeHtml(trade);
   assert.match(html, /A trade has been completed\./);
   for (const text of ['@alpha', '@beta', 'S\\. Ace', 'WR - LAC', 'J\\. Bee', 'Dallas Cowboys', '2027 1st', 'via gamma', '2028 2nd', 'Draft pick', 'FAAB']) {
     assert.match(html, new RegExp(text));
   }
-  assert.match(html, /content\/nfl\/players\/thumb\/10\.jpg/);
-  assert.match(html, /team_logos\/nfl\/dal\.png/);
+  assert.ok(html.includes(art.head) && html.includes(art.ball('nfl')));
+  assert.doesNotMatch(html, /sleepercdn/);
   assert.equal(html.match(/snp-tr-sign drop/g).length, 1);
 });
 
@@ -57,10 +58,10 @@ test('tradeHtml: a player is marked to open their card, a pick or FAAB is not', 
   assert.equal(html.match(/data-player=/g).length, Object.keys({ ...trade.adds, ...trade.drops }).length);
 });
 
-test('tradeHtml: other sports use their own headshots, and text is escaped', () => {
+test('tradeHtml: a player is an outline, and text is escaped', () => {
   const html = chatView.tradeHtml({ status: 'pending', rosterIds: [1], adds: { 5: 1 }, players: { 5: { last_name: '<b>Lee', sport: 'nba', position: 'PG' } }, names: { 1: '<i>x' } });
   assert.match(html, /waiting to process/);
-  assert.match(html, /content\/nba\/players\/thumb\/5\.jpg/);
+  assert.ok(html.includes(art.head));
   assert.ok(!html.includes('<b>Lee') && !html.includes('<i>x'));
 });
 

@@ -2,7 +2,7 @@
 // (bio, rankings), then game logs, career and transaction history on the left
 // and latest news and the depth chart on the right. Pure: state -> HTML.
 (globalThis.SNP ||= {}).nbaCardView = (() => {
-  const { esc, f2, CDN, teamLogo, shortName, scoringOf, adminScoring, whatIfOn, whatIfBanner, playerOf, playerName, ownerOf, pct: share, tierClass,
+  const { esc, f2, teamLogo, shortName, scoringOf, adminScoring, whatIfOn, whatIfBanner, playerOf, playerName, ownerOf, pct: share, tierClass,
     dash, num, height, ago, newsSource, heat, scaler, ordinal } = globalThis.SNP.ui;
   const { scoreStats } = globalThis.SNP.scoring;
   const { scoreTier, tradeSides, tradedPick, pickBecame } = globalThis.SNP.model;
@@ -102,7 +102,7 @@
           <header class="pc-hero">
             <div class="pc-photo">
               ${team ? `<img class="pc-logo" src="${teamLogo(team)}" alt="">` : ''}
-              <img class="pc-shot" src="${CDN}/content/nba/players/${encodeURIComponent(id)}.jpg" alt="">
+              <img class="pc-shot" src="${globalThis.SNP.art.portrait}" alt="">
             </div>
             <div class="pc-number"><span class="pc-pos ${esc(position.toLowerCase())}">${esc(position)}</span>
               <b>${esc(nick.toUpperCase())}${bio?.number != null ? ` #${esc(bio.number)}` : ''}</b></div>

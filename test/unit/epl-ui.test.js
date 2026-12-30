@@ -114,7 +114,8 @@ test('match text: next match, live, or the final results', () => {
   assert.equal(ui.nextMatch([g('complete', NOW - 9e6, true, 'ARS'), g('pre_game', NOW + 9e6, false, 'MUN')], NOW).opponentAbbr, 'MUN');
   assert.equal(ui.nextGameText([g('pre_game', null, true, 'BOU')], NOW), `${ui.weekday('2026-10-24')} vs BOU`);
   const chips = ui.gameChips([{ ...g('complete', NOW - 9e6, true, 'ARS'), opponent: '11' }, { ...g('pre_game', NOW + 9e6, false, 'MUN'), opponent: '12' }], NOW);
-  assert.match(chips, /^<span class="chip done" title="[^"]+ vs ARS"><img src="https:\/\/sleepercdn.com\/images\/team_logos\/clubsoccer\/11.png" alt="ARS"><\/span><span class="chip"/);
+  assert.match(chips, /^<span class="chip done" title="[^"]+ vs ARS"><img src="data:[^"]+" alt="ARS"><\/span><span class="chip/);
+  assert.ok(chips.includes(SNP.art.ball('clubsoccer')));
 });
 
 test('notices, dialog errors and the week nav', () => {

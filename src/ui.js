@@ -29,8 +29,9 @@
     return `${n}${(!teen && { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10]) || 'th'}`;
   }
 
-  const headshot = (id) => `${CDN}/content/nba/players/thumb/${encodeURIComponent(id)}.jpg`;
-  const teamLogo = (team) => `${CDN}/images/team_logos/nba/${encodeURIComponent(String(team).toLowerCase())}.webp`;
+  // The extension's own pictures (art.js): every player's is the same outline.
+  const headshot = () => globalThis.SNP.art.head;
+  const teamLogo = () => globalThis.SNP.art.ball('nba');
 
   // Team helpers take a missing roster too (a bye, a matchup not loaded yet).
   function teamName(s, roster) {

@@ -34,7 +34,7 @@
       <div class="dialog card-dialog" role="dialog" aria-modal="true" aria-label="${esc(p.name)}">
         <header class="hero">
           <img class="hero-logo" src="${teamLogo(p.team)}" alt="">
-          <img class="hero-shot" src="${headshot(id)}" alt="">
+          <img class="hero-shot" src="${globalThis.SNP.art.portrait}" alt="">
           <div class="hero-main">
             <div class="sub">${owner ? `→ ${esc(teamName(s, owner))}` : 'Free agent'}</div>
             <div class="hero-name"><span>${esc(p.first || '')}</span><b>${esc(p.last || p.name)}</b></div>

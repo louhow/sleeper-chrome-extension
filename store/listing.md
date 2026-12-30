@@ -88,7 +88,7 @@ Leave the rest unticked, and tick all three Limited Use certifications.
 ## Distribution tab
 
 - Payments: free.
-- Visibility: **Unlisted** if it is just for your league, **Public** to be searchable.
+- Visibility: **Public**.
 - Regions: all.
 
 ## Test instructions tab

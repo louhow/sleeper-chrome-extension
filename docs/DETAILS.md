@@ -4,6 +4,8 @@ How the extension works: what it shows, the Sleeper API calls it makes, and how 
 
 ## What it shows
 
+Wherever this page says headshot or logo, the extension draws its own pictures (`src/art.js`): a head outline for every player and the sport's ball for every team.
+
 ### Team
 
 - Team card: avatar, record, this week's points, Lock-In projection, opponent.
@@ -147,7 +149,7 @@ Sleeper's web player card colors only standard and full-PPR points (`pts_std`, `
 
 - Both teams side by side: points, projection, win probability, record and standings rank, and how many starters are yet to play.
 - Each starter against the opposing starter in the same slot, then bench, IR and taxi.
-- Per player: the game that matters for Lock-In (the locked game, the one that can be locked, or the next one), its points or projection, and team logos for the week's games.
+- Per player: the game that matters for Lock-In (the locked game, the one that can be locked, or the next one), its points or projection, and a ball for each of the week's games (the opponent on hover).
 - Lock-In for your own starters: once a game ends, `LOCK-IN` stays open until that player's next game starts, if they were starting when it tipped off (see the Team tab). Locking is final, so it asks to confirm.
 - Team totals are Sleeper's running total, added up from the leg's lineup as on the Team tab.
 - The projection is added up the same way: each starter's locked game, else the final game of their week, played or projected. Sleeper's own leg projection (`proj_points`) is set before the week and never moves, so it isn't used. Where Sleeper's total counts what the extension can't see (logged out, locks are unknown), the projection moves by the same amount.

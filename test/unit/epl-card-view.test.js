@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadSep } from './load.js';
 
-const { SEP } = loadSep();
+const { SEP, SNP } = loadSep();
 
 test('card: the career table names each season\'s clubs, in order, abbreviated where known', () => {
   const s = {
@@ -23,5 +23,5 @@ test('card: the career table names each season\'s clubs, in order, abbreviated w
   assert.match(html, /<th>Season<\/th><th>Club<\/th>/);
   const cells = [...html.matchAll(/<td class="clubs">(.*?)<\/td>/g)].map((m) => m[1].replace(/<img [^>]*>/g, '[logo]').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
   assert.deepEqual(cells, ['[logo]MCI', '[logo]BOU → [logo]MCI', '[logo]', '-']);
-  assert.match(html, /title="Manchester City"><img src="[^"]*\/clubsoccer\/1040\.png"/);
+  assert.ok(html.includes(`title="Manchester City"><img src="${SNP.art.ball('clubsoccer')}"`));
 });

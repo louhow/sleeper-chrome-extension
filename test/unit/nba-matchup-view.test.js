@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadSnp } from './load.js';
 
-const { nbaMatchupView: matchup, model, scoring } = loadSnp();
+const { nbaMatchupView: matchup, model, scoring, art } = loadSnp();
 const text = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 const games = [
@@ -77,7 +77,8 @@ test('starter rows mirror the slot with the lockable game and logos', () => {
   const out = text(html);
   assert.match(out, /L\. Doncic PG • LAL vs GSW Final · Wed – pts 41\.50 LOCK PG D\. Mitchell SG PG • CLE @ PHI Thu 7:00pm – proj 25\.75 Bench/);
   assert.match(html, /<button class="lk open" data-lock="10:luka"/);
-  assert.match(html, /class="chip done current"[^>]*><img src="https:\/\/sleepercdn\.com\/images\/team_logos\/nba\/gsw\.webp"/);
+  assert.match(html, /class="chip done current"[^>]*><img src="data:[^"]+" alt="GSW"/);
+  assert.ok(html.includes(art.ball('nba')));
   assert.match(out, /Bench B\. Guy SF • BOS No games – BN Empty/);
   assert.match(out, /Injured Reserve Empty IR H\. Guy Out/);
 });

@@ -34,6 +34,7 @@
       "js": [
         "src/scoring.js",
         "src/model.js",
+        "src/art.js",
         "src/api.js",
         "src/ui.js",
         "src/bridge.js",

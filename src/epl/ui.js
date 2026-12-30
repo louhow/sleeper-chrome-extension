@@ -9,8 +9,9 @@
   const POSITION_ORDER = ['F', 'M', 'D', 'GK'];
   const positionRank = (p) => (p && POSITION_ORDER.includes(p.position) ? POSITION_ORDER.indexOf(p.position) : POSITION_ORDER.length);
 
-  const headshot = (id) => `${CDN}/content/clubsoccer/players/thumb/${encodeURIComponent(id)}.jpg`;
-  const teamLogo = (teamId) => (teamId ? `${CDN}/images/team_logos/clubsoccer/${encodeURIComponent(teamId)}.png` : '');
+  // The extension's own pictures (art.js): a player outline and a soccer ball.
+  const headshot = () => globalThis.SNP.art.head;
+  const teamLogo = (teamId) => (teamId ? globalThis.SNP.art.ball('clubsoccer') : '');
 
   const playerOf = (s, id) => globalThis.SNP.ui.playerOf(s.players, id);
 
